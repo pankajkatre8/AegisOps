@@ -1,0 +1,178 @@
+name: aegisops
+
+services:
+  # ---------- Core infrastructure ----------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: aegis
+      POSTGRES_PASSWORD: aegis
+      POSTGRES_DB: aegisops
+    # no host port published (your local Postgres owns 5432/5433).
+    # inspect with: docker compose exec postgres psql -U aegis aegisops
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aegis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"]   # 6380 on host (your local Redis owns 6379)
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redpanda:
+    image: redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=512M
+      - --overprovisioned
+      - --node-id=0
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:9092
+    ports: ["9092:9092"]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------- The fragile demo app (target system) ----------
+  demo-payments:
+    build: ./demo-app/services
+    image: aegisops/demo-service:latest   # stable name so the digital twin can clone it
+    environment:
+      SERVICE_NAME: payments
+      DOWNSTREAM: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "metrics,health"
+    ports: ["8083:8000"]
+
+  demo-orders:
+    build: ./demo-app/services
+    image: aegisops/demo-service:latest
+    environment:
+      SERVICE_NAME: orders
+      DOWNSTREAM: "http://demo-payments:8000"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "metrics,health"
+    depends_on: [demo-payments]
+    ports: ["8082:8000"]
+
+  demo-frontend:
+    build: ./demo-app/services
+    image: aegisops/demo-service:latest
+    environment:
+      SERVICE_NAME: frontend
+      DOWNSTREAM: "http://demo-orders:8000"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "metrics,health"
+    depends_on: [demo-orders]
+    ports: ["8081:8000"]
+
+  # ---------- AegisOps control plane ----------
+  api:
+    build: ./services/api
+    environment:
+      TARGETS: "frontend=http://demo-frontend:8000,orders=http://demo-orders:8000,payments=http://demo-payments:8000"
+      DATABASE_URL: "postgresql+psycopg://aegis:aegis@postgres:5432/aegisops"
+      REDIS_URL: "redis://redis:6379/0"
+      TEMPO_URL: "http://tempo:3200"
+      OLLAMA_HOST: "http://host.docker.internal:11434"
+      OLLAMA_MODEL: "llama3.2:1b"   # 1B narrator: ~7 tok/s on CPU (3B was ~1 tok/s)
+      DEMO_IMAGE: "aegisops/demo-service:latest"
+      TWIN_NETWORK: "aegisops_default"
+      OPA_URL: "http://opa:8181"
+      PROM_URL: "http://prometheus:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach the host's Ollama from the container
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # Phase 4: orchestrate the digital twin (dev only)
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["8000:8000"]
+
+  # ---------- Policy engine (Phase 5) ----------
+  opa:
+    image: openpolicyagent/opa:0.70.0
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "/policies"]
+    volumes:
+      - ./policies:/policies:ro
+    ports: ["8181:8181"]
+
+  # ---------- Observability ----------
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.1
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes:
+      - ./deploy/otel/otel-collector-config.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    depends_on: [tempo, loki]
+
+  tempo:
+    image: grafana/tempo:2.7.0
+    restart: unless-stopped   # self-heal if OOM-killed on the small Docker Desktop VM
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./deploy/tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempodata:/var/tempo
+    ports: ["3200:3200"]
+
+  loki:
+    image: grafana/loki:3.3.2
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ./deploy/loki/loki-config.yaml:/etc/loki/config.yaml:ro
+      - lokidata:/loki
+    ports: ["3100:3100"]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    ports: ["8084:8080"]
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped   # self-heal on OOM
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus, tempo, loki]
+    ports: ["3000:3000"]
+
+volumes:
+  pgdata:
+  tempodata:
+  lokidata:

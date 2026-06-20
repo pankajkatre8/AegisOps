@@ -1,0 +1,37 @@
+# Grafana Tempo — trace storage (local filesystem backend, fine for dev).
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+ingester:
+  max_block_duration: 2m          # flush sooner -> smaller in-memory footprint
+
+compactor:
+  compaction:
+    block_retention: 1h           # dev box: keep 1h of traces, not 24h
+    compacted_block_retention: 5m
+
+# Keep Tempo lean on a small Docker Desktop VM (~3GiB total).
+overrides:
+  defaults:
+    global:
+      max_bytes_per_trace: 1500000
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+    pool:
+      max_workers: 30
+      queue_depth: 2000

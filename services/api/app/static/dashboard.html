@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AegisOps — Autonomous Operations Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#07090F; --panel:#0E1320; --panel-2:#0B0F19; --line:#1A2435; --line-2:#243149;
+      --ink:#EAF0FA; --ink-2:#9AA8BF; --ink-3:#5E6B82;
+      --teal:#2DD4BF; --teal-hi:#6FF0DD; --amber:#F5B945; --green:#46C46A; --red:#FF5D5D; --violet:#8B7DF6;
+      --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+      --disp:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+      --body:"Inter",ui-sans-serif,system-ui,sans-serif;
+      color-scheme:dark;
+    }
+    *{box-sizing:border-box;} html,body{margin:0;}
+    body{background:radial-gradient(900px 480px at 82% -8%,rgba(45,212,191,.10),transparent 62%),radial-gradient(700px 420px at 8% 4%,rgba(139,125,246,.07),transparent 60%),var(--bg);
+      color:var(--ink);font-family:var(--body);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;line-height:1.5;}
+    body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+      background-image:linear-gradient(rgba(26,36,53,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(26,36,53,.18) 1px,transparent 1px);
+      background-size:52px 52px;-webkit-mask-image:radial-gradient(circle at 50% 18%,#000 26%,transparent 86%);mask-image:radial-gradient(circle at 50% 18%,#000 26%,transparent 86%);}
+    .app{position:relative;max-width:1520px;margin:0 auto;padding:20px 28px 40px;}
+    .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:2.2px;text-transform:uppercase;color:var(--ink-3);}
+    .cmdbar{display:flex;align-items:center;gap:20px;padding:14px 20px;border:1px solid var(--line);border-radius:16px;
+      background:linear-gradient(180deg,rgba(20,27,42,.7),rgba(11,15,25,.7));}
+    .brand{display:flex;align-items:center;gap:13px;} .glyph{width:42px;height:42px;flex:none;}
+    .wordmark{font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:.3px;line-height:1;} .wordmark .a{color:var(--teal);}
+    .role{font-family:var(--mono);font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:var(--ink-3);margin-top:5px;}
+    .cmd-metrics{margin-left:auto;display:flex;align-items:center;gap:24px;}
+    .metric{display:flex;flex-direction:column;gap:3px;}
+    .metric .m-lab{font-family:var(--mono);font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ink-3);}
+    .metric .m-val{font-family:var(--mono);font-weight:600;font-size:16px;}
+    .sep{width:1px;height:30px;background:var(--line);}
+    .live{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--green);}
+    .beat{width:8px;height:8px;border-radius:50%;background:var(--green);animation:beat 2s infinite;}
+    @keyframes beat{0%{box-shadow:0 0 0 0 rgba(70,196,106,.5)}70%{box-shadow:0 0 0 8px rgba(70,196,106,0)}100%{box-shadow:0 0 0 0 rgba(70,196,106,0)}}
+    .narration{margin:16px 0;padding:16px 22px;border-radius:14px;border:1px solid var(--line);background:var(--panel);
+      display:flex;align-items:center;gap:16px;min-height:62px;transition:border-color .5s;}
+    .narration .state-tag{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:1.6px;padding:6px 12px;border-radius:8px;
+      background:rgba(255,255,255,.04);color:var(--teal);text-transform:uppercase;white-space:nowrap;}
+    .narration .sentence{font-family:var(--disp);font-size:17px;font-weight:500;line-height:1.45;} .narration .sentence b{color:var(--teal-hi);font-weight:600;}
+    .layout{display:grid;grid-template-columns:1.62fr 1fr;gap:18px;align-items:start;}
+    .panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:18px 20px;transition:border-color .4s;}
+    .panel.glow{box-shadow:inset 0 0 40px rgba(45,212,191,.05);}
+    .panel-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+    .panel-head h3{font-family:var(--disp);font-weight:600;font-size:15px;margin:0;}
+    .panel-head .hint{margin-left:auto;font-family:var(--mono);font-size:9.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-3);}
+    .desc{color:var(--ink-2);font-size:13.5px;margin:0 0 4px;} .desc b{color:var(--ink);font-weight:600;}
+    .pipe{display:flex;margin:6px 0 4px;}
+    .pstep{flex:1;position:relative;padding:13px 12px;border:1px solid var(--line);border-right:none;background:var(--panel-2);transition:all .4s;}
+    .pstep:first-child{border-radius:12px 0 0 12px;} .pstep:last-child{border-right:1px solid var(--line);border-radius:0 12px 12px 0;}
+    .pstep .pn{font-family:var(--mono);font-size:10px;color:var(--ink-3);letter-spacing:1px;}
+    .pstep .pt{font-family:var(--disp);font-weight:600;font-size:13px;margin-top:6px;}
+    .pstep .ps{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);margin-top:5px;min-height:12px;}
+    .pstep.done{background:linear-gradient(180deg,rgba(45,212,191,.10),rgba(45,212,191,.02));border-color:var(--line-2);}
+    .pstep.done .pn,.pstep.done .ps{color:var(--teal);}
+    .pstep.active{background:linear-gradient(180deg,rgba(45,212,191,.20),rgba(45,212,191,.04));border-color:var(--teal);box-shadow:0 0 22px rgba(45,212,191,.18);}
+    .pstep.active .pt,.pstep.active .pn,.pstep.active .ps{color:var(--teal-hi);}
+    .theater-row{display:grid;grid-template-columns:1.7fr 1fr;gap:16px;margin-top:18px;}
+    #net{width:100%;height:280px;display:block;border-radius:12px;background:radial-gradient(circle at 50% 40%,rgba(45,212,191,.04),transparent 70%),var(--panel-2);border:1px solid var(--line);}
+    .gauge-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:14px;}
+    .gauge{position:relative;--p:100;--c:var(--green);width:128px;height:128px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.05) 0);transition:--p .6s,--c .4s;}
+    .gauge::before{content:"";position:absolute;width:102px;height:102px;border-radius:50%;background:var(--panel-2);}
+    .gauge .g-in{position:relative;text-align:center;} .gauge .g-num{font-family:var(--mono);font-weight:600;font-size:25px;}
+    .gauge .g-lab{font-family:var(--mono);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-3);}
+    .gauge-cap{margin-top:12px;text-align:center;color:var(--ink-2);font-size:12.5px;} .gauge-cap b{color:var(--ink);}
+    .rail{display:flex;flex-direction:column;gap:18px;}
+    .rc-head{display:flex;align-items:center;gap:14px;margin-bottom:10px;}
+    .ring{position:relative;--p:0;--c:var(--red);width:62px;height:62px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.05) 0);transition:--p .6s;}
+    .ring::before{content:"";position:absolute;width:48px;height:48px;border-radius:50%;background:var(--panel);}
+    .ring .r-num{position:relative;font-family:var(--mono);font-weight:600;font-size:14px;}
+    .rc-title{font-family:var(--disp);font-size:13px;color:var(--ink-2);} .rc-svc{font-family:var(--disp);font-weight:700;font-size:22px;line-height:1.1;}
+    .spark{width:100%;height:46px;display:block;margin:4px 0;}
+    .econ-row{display:flex;gap:18px;margin:10px 0 8px;}
+    .econ b.big{font-family:var(--mono);font-weight:600;font-size:24px;color:var(--amber);} .econ .small{font-family:var(--mono);font-size:11px;color:var(--ink-3);}
+    .gov{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:18px;margin-top:18px;}
+    .lad-row,.pol-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--panel-2);font-size:13px;}
+    .lad-row:last-child,.pol-row:last-child{border-bottom:none;}
+    .lad-row .ln{min-width:62px;color:var(--ink-2);}
+    .ladder{display:flex;gap:3px;} .seg{width:12px;height:9px;border-radius:2px;background:rgba(255,255,255,.05);border:1px solid var(--line-2);}
+    .seg.on{background:var(--teal);border-color:var(--teal);}.seg.on.lo{background:var(--amber);border-color:var(--amber);}
+    .chip{font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:6px;background:rgba(45,212,191,.12);color:var(--teal);}
+    .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.05);overflow:hidden;flex:1;min-width:50px;} .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--teal-hi));}
+    .trail .ev{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--panel-2);} .trail .ev:last-child{border-bottom:none;}
+    .trail .when{font-family:var(--mono);font-size:11px;color:var(--ink-3);white-space:nowrap;padding-top:1px;}
+    .trail .what{font-size:13px;color:var(--ink-2);} .trail .what b{color:var(--ink);}
+    .tag{font-family:var(--mono);font-size:9px;padding:1px 6px;border-radius:4px;letter-spacing:.6px;text-transform:uppercase;}
+    .tag.infra{background:rgba(45,212,191,.12);color:var(--teal);} .tag.data{background:rgba(139,125,246,.14);color:var(--violet);}
+    footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+    .badge{font-family:var(--mono);font-size:10px;color:var(--ink-3);padding:5px 10px;border:1px solid var(--line);border-radius:7px;} .badge.lead{color:var(--teal);border-color:rgba(45,212,191,.3);}
+    @media(max-width:1080px){.layout,.gov,.theater-row{grid-template-columns:1fr;}}
+    @media(prefers-reduced-motion:reduce){.beat{animation:none;}*{transition:none!important;}}
+    @property --p{syntax:'<number>';initial-value:0;inherits:false;}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="cmdbar">
+      <div class="brand">
+        <svg class="glyph" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+          <path d="M22 3l15 6v10c0 9.2-6 17.6-15 22-9-4.4-15-12.8-15-22V9l15-6z" stroke="#2DD4BF" stroke-width="1.6" fill="rgba(45,212,191,.07)"/>
+          <path d="M14 22.5l5.5 5.5L31 16" stroke="#6FF0DD" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div><div class="wordmark">Aegis<span class="a">Ops</span></div><div class="role">Autonomous Operations Console · Live</div></div>
+      </div>
+      <div class="cmd-metrics">
+        <div class="metric"><span class="m-lab">Services online</span><span class="m-val" id="m-svc" style="color:var(--green)">—</span></div>
+        <div class="sep"></div>
+        <div class="metric"><span class="m-lab">Open incidents</span><span class="m-val" id="m-inc" style="color:var(--green)">—</span></div>
+        <div class="sep"></div>
+        <div class="metric"><span class="m-lab">Autonomy mode</span><span class="m-val" id="m-auto" style="color:var(--teal)">—</span></div>
+        <div class="sep"></div>
+        <div class="live"><span class="beat"></span><span id="clock">LIVE</span></div>
+      </div>
+    </header>
+
+    <div class="narration" id="narration">
+      <span class="state-tag" id="n-tag">Connecting</span>
+      <span class="sentence" id="n-text">Loading the live state of your system…</span>
+    </div>
+
+    <div class="layout">
+      <div class="panel glow">
+        <div class="panel-head"><h3>Autonomous response pipeline</h3><span class="hint">Detect → Diagnose → Simulate → Verify → Decide → Heal</span></div>
+        <p class="desc">Every incident runs through these six stages automatically. A human only approves a brand-new
+          kind of action the first time — after that, AegisOps handles it alone.</p>
+        <div class="pipe" id="pipe"></div>
+        <div class="theater-row">
+          <div>
+            <div class="eyebrow" style="margin-bottom:8px">Live service topology · discovered from traces</div>
+            <canvas id="net"></canvas>
+          </div>
+          <div class="gauge-wrap">
+            <div class="gauge" id="health-gauge"><div class="g-in"><div class="g-num" id="health-num">—</div><div class="g-lab">System health</div></div></div>
+            <div class="gauge-cap" id="health-cap">Reading service health…</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rail">
+        <div class="panel" id="p-rca">
+          <div class="panel-head"><h3>Root cause</h3><span class="hint">Causal engine</span></div>
+          <div class="rc-head"><div class="ring" id="rca-ring"><span class="r-num" id="rca-pct">—</span></div>
+            <div><div class="rc-title">Identified service</div><div class="rc-svc" id="rca-svc">—</div></div></div>
+          <p class="desc" id="rca-desc">Watching for incidents. When one occurs, the causal engine separates the true
+            cause from services that merely look slow because they depend on it.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Failure forecast</h3><span class="hint">Predictive</span></div>
+          <canvas class="spark" id="spark"></canvas>
+          <p class="desc" id="pred-desc">No upcoming breaches predicted. AegisOps extrapolates each metric's trend to
+            warn before a limit is crossed.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Cost &amp; carbon</h3><span class="hint">FinOps · GreenOps</span></div>
+          <div class="econ econ-row"><div><b class="big" id="fin-cost">—</b><div class="small">saved / month</div></div>
+            <div><b class="big" id="fin-co2" style="color:var(--green)">—</b><div class="small">CO₂ avoided / month</div></div></div>
+          <p class="desc" id="fin-desc">Analysing resource utilisation against allocation…</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="gov">
+      <div class="panel"><div class="panel-head"><h3>Autonomy ladder</h3><span class="hint">L0–L5</span></div>
+        <p class="desc" style="margin-bottom:10px">Each action earns its own autonomy. Level 3 lets AegisOps act alone,
+          but only on actions with a proven track record.</p><div id="ladder"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Learned remediation policy</h3><span class="hint">Reinforcement learning</span></div>
+        <p class="desc" style="margin-bottom:10px" id="policy-desc">Trained on thousands of simulated failures to pick the best
+          fix per fault type.</p><div id="policy"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Remediation audit trail</h3><span class="hint">Proof-carrying</span></div>
+        <p class="desc" style="margin-bottom:8px">Every decision is recorded with the evidence behind it — infrastructure
+          and data incidents in one trail.</p><div class="trail" id="trail"></div></div>
+    </div>
+
+    <footer id="footer"></footer>
+  </div>
+
+  <script>
+    const $=id=>document.getElementById(id);
+    const STAGES=[['01','Detect'],['02','Diagnose'],['03','Simulate'],['04','Verify'],['05','Decide'],['06','Heal']];
+    let NET={nodes:[],edges:[]};
+
+    function footer(){
+      $('footer').innerHTML=`<span class="badge lead">AegisOps · self-healing control plane</span>`+
+        ['Causal RCA','Digital-twin validation','Policy-governed autonomy','Reinforcement learning','Predictive forecasting',
+         'Unified infra + data healing','OpenTelemetry','Prometheus · Tempo · Loki','Open Policy Agent','100% open-source']
+        .map(b=>`<span class="badge">${b}</span>`).join('');
+    }
+
+    function renderPipe(active){ // active: 'idle' | index of furthest engaged stage
+      $('pipe').innerHTML=STAGES.map(([n,t],i)=>{
+        let cls='', ps='ready';
+        if(active!=='idle'){ if(i<active){cls='done';ps='done';} else if(i===active){cls='active';ps='running…';} }
+        return `<div class="pstep ${cls}"><div class="pn">${n}</div><div class="pt">${t}</div><div class="ps">${ps}</div></div>`;
+      }).join('');
+    }
+
+    async function loadTopology(){
+      try{ const g=await (await fetch('/api/v1/topology')).json(); NET={nodes:g.nodes||[],edges:g.edges||[]}; }catch(e){}
+    }
+
+    async function load(){
+      let d; try{ d=await (await fetch('/api/v1/overview')).json(); }catch(e){ return; }
+      $('clock').textContent=new Date().toLocaleTimeString([], {hour12:false});
+
+      const svcs=d.services||[]; const up=svcs.filter(s=>s.status==='up').length;
+      const health=svcs.length?Math.round(100*up/svcs.length):100;
+      const inc=d.incident||{}; const au=d.autonomy||{}; const maxL=Object.keys(au).length?Math.max(...Object.values(au)):null;
+      const fin=(d.finops||{}).totals||{};
+
+      $('m-svc').textContent=`${up}/${svcs.length}`;
+      $('m-inc').textContent=inc.active?1:0; $('m-inc').style.color=inc.active?'var(--red)':'var(--green)';
+      $('m-auto').textContent=maxL!==null?('Level '+maxL):'—';
+
+      // narration + pipeline
+      if(inc.active){
+        const rc=inc.root_cause||{};
+        $('n-tag').textContent='Incident'; $('n-tag').style.color='var(--red)';
+        $('n-text').innerHTML=`AegisOps detected an incident and traced it to <b>${rc.service}</b> (${rc.type}). It is working through diagnosis and a verified fix.`;
+        $('narration').style.borderColor='rgba(255,93,93,.45)';
+        renderPipe(1);
+      } else {
+        $('n-tag').textContent='Monitoring'; $('n-tag').style.color='var(--teal)';
+        $('n-text').innerHTML='All services are healthy. AegisOps is watching every request and is ready to diagnose and heal the moment something breaks.';
+        $('narration').style.borderColor='rgba(70,196,106,.3)';
+        renderPipe('idle');
+      }
+
+      // health gauge
+      const hg=$('health-gauge'); hg.style.setProperty('--p',health);
+      hg.style.setProperty('--c', inc.active?'var(--red)':(health>=100?'var(--green)':'var(--amber)'));
+      $('health-num').textContent=health+'%';
+      $('health-cap').innerHTML = inc.active ? '<b>'+(inc.root_cause||{}).service+'</b> is degraded; downstream services affected.' : 'All services are responding normally.';
+
+      // RCA panel
+      const r=$('rca-ring');
+      if(inc.active){ const rc=inc.root_cause||{}; const pct=Math.round((rc.confidence||0)*100);
+        r.style.setProperty('--p',pct); r.style.setProperty('--c','var(--red)'); $('rca-pct').textContent=pct+'%';
+        $('rca-svc').textContent=rc.service; $('rca-svc').style.color='var(--red)'; $('p-rca').style.borderColor='rgba(255,93,93,.35)';
+        const path=(inc.propagation||[]).slice().reverse().join(' → ');
+        $('rca-desc').innerHTML=`<b>${rc.service}</b> is the origin of the incident (${rc.type}). Confidence ${pct}%. The failure propagates ${path?('along '+path):'to the user'} — those services are victims, not causes.`;
+      } else { r.style.setProperty('--p',0); $('rca-pct').textContent='—'; $('rca-svc').textContent='—'; $('rca-svc').style.color='var(--ink)'; $('p-rca').style.borderColor='var(--line)';
+        $('rca-desc').innerHTML='No active incident. When one occurs, the causal engine separates the true cause from services that merely look slow because they depend on it.'; }
+
+      // predictions
+      const ps=d.predictions||[];
+      $('pred-desc').innerHTML = ps.length
+        ? `Heads-up: <b>${ps[0].service}</b> ${ps[0].metric.replace('_',' ')} is trending toward its limit and is forecast to breach in <b>${ps[0].predicted_breach_in}</b>.`
+        : 'No upcoming breaches predicted. AegisOps extrapolates each metric’s trend to warn before a limit is crossed.';
+
+      // finops
+      if(fin.monthly_cost_usd){
+        $('fin-cost').textContent='$'+fin.monthly_cost_usd.savings; $('fin-co2').textContent=fin.monthly_co2_kg.savings+' kg';
+        $('fin-desc').innerHTML=`Several services run below their allocation. Right-sizing them cuts spend from <b>$${fin.monthly_cost_usd.current}</b> to <b>$${fin.monthly_cost_usd.optimized}</b> a month.`;
+      }
+
+      // autonomy ladder
+      $('ladder').innerHTML=Object.keys(au).length?Object.entries(au).map(([a,l])=>`
+        <div class="lad-row"><span class="ln">${a}</span><div class="ladder">${[0,1,2,3,4,5].map(i=>`<span class="seg ${i<=l?'on':''} ${l<3?'lo':''}"></span>`).join('')}</div>
+        <span class="chip" style="${l<3?'background:rgba(245,185,69,.13);color:var(--amber)':''}">L${l}</span></div>`).join('') : '<div class="desc">Using default levels.</div>';
+
+      // learned policy
+      const lp=d.learned_policy;
+      $('policy').innerHTML=lp?Object.entries(lp).map(([ft,info])=>`
+        <div class="pol-row"><span style="min-width:80px;color:var(--ink-2)">${ft}</span><span class="chip">${info.best_action}</span>
+        <div class="bar"><i style="width:${(info.confidence*100)|0}%"></i></div><span class="m-val" style="font-size:12px;color:var(--ink-3)">${Math.round(info.confidence*100)}%</span></div>`).join('')
+        : '<div class="desc">Not trained yet — run <b>make learn-train</b> to teach the policy from chaos experiments.</div>';
+
+      // audit trail
+      const tr=d.recent_proofs||[];
+      $('trail').innerHTML=tr.length?tr.map(p=>{
+        const verb={restart:'Restarted','quarantine+backfill':'Quarantined &amp; backfilled'}[p.action]||p.action;
+        const tail=(p.status||'').includes('executed')?'auto-approved, verified healthy':(p.status==='awaiting_approval'?'awaiting human approval':p.status);
+        return `<div class="ev"><span class="when">recent</span><div><span class="tag ${p.domain==='data'?'data':'infra'}">${p.domain}</span>
+          <span class="what">${verb} <b>${p.target||''}</b> — ${tail}.</span></div></div>`;
+      }).join(''):'<div class="desc">No remediations yet — run <b>make demo</b> to see the full loop.</div>';
+    }
+
+    /* canvas topology from real data */
+    const cv=$('net'),ctx=cv.getContext('2d');
+    function resize(){const r=cv.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);}
+    function layout(){ const n=NET.nodes.length||1; return NET.nodes.map((nd,i)=>({id:nd.id,err:nd.error_rate,lat:nd.avg_latency_ms,x:.5,y:.16+(i/Math.max(1,n-1))*0.68})); }
+    function col(nd){ if(nd.err>0)return['rgba(255,93,93,.12)','#FF5D5D']; if(nd.lat>400)return['rgba(245,185,69,.12)','#F5B945']; return['rgba(45,212,191,.10)','#2DD4BF']; }
+    function draw(t){
+      const w=cv.getBoundingClientRect().width,h=cv.getBoundingClientRect().height; ctx.clearRect(0,0,w,h);
+      const P=layout(); const byId={}; P.forEach(p=>{p.px=p.x*w;p.py=p.y*h;byId[p.id]=p;});
+      (NET.edges||[]).forEach((e,k)=>{const A=byId[e.source],B=byId[e.target]; if(!A||!B)return; const bad=e.error_rate>0;
+        ctx.strokeStyle=bad?'rgba(255,93,93,.5)':'rgba(45,212,191,.28)';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(A.px,A.py);ctx.lineTo(B.px,B.py);ctx.stroke();
+        const fp=(t/1500+k*.4)%1,fx=A.px+(B.px-A.px)*fp,fy=A.py+(B.py-A.py)*fp;ctx.fillStyle=bad?'#FF5D5D':'#6FF0DD';ctx.beginPath();ctx.arc(fx,fy,2.6,0,7);ctx.fill();});
+      P.forEach(nd=>{const[fill,stroke]=col(nd);
+        if(nd.err>0){const pr=6+Math.sin(t/240)*4;ctx.fillStyle='rgba(255,93,93,.12)';ctx.beginPath();ctx.arc(nd.px,nd.py,26+pr,0,7);ctx.fill();}
+        ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.beginPath();ctx.arc(nd.px,nd.py,21,0,7);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#EAF0FA';ctx.font='600 12px IBM Plex Mono,monospace';ctx.textAlign='center';ctx.fillText(nd.id,nd.px,nd.py+38);});
+      if(!P.length){ctx.fillStyle='#5E6B82';ctx.font='12px IBM Plex Mono,monospace';ctx.textAlign='center';ctx.fillText('no traffic yet — run  make load',w/2,h/2);}
+      requestAnimationFrame(draw);
+    }
+    const sp=$('spark'),spx=sp.getContext('2d');
+    function spResize(){const r=sp.getBoundingClientRect();sp.width=r.width*devicePixelRatio;sp.height=r.height*devicePixelRatio;spx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);}
+    function drawSpark(t){const w=sp.getBoundingClientRect().width,h=sp.getBoundingClientRect().height;spx.clearRect(0,0,w,h);
+      spx.beginPath();for(let i=0;i<48;i++){const x=i/47*w;const y=h*0.7-(i/47)*h*0.42+Math.sin(i*0.6+t/700)*2.5;i?spx.lineTo(x,y):spx.moveTo(x,y);}
+      spx.strokeStyle='#2DD4BF';spx.lineWidth=1.6;spx.stroke();requestAnimationFrame(drawSpark);}
+
+    footer(); resize(); spResize(); window.addEventListener('resize',()=>{resize();spResize();});
+    requestAnimationFrame(draw); requestAnimationFrame(drawSpark);
+    loadTopology(); load();
+    setInterval(()=>{loadTopology();load();},8000);
+  </script>
+</body>
+</html>

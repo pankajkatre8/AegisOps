@@ -1,0 +1,376 @@
+<title>AegisOps — Autonomous Operations Console</title>
+<style>
+  :root{
+    --bg:#07090F; --panel:#0E1320; --panel-2:#0B0F19; --line:#1A2435; --line-2:#243149;
+    --ink:#EAF0FA; --ink-2:#9AA8BF; --ink-3:#5E6B82;
+    --teal:#2DD4BF; --teal-hi:#6FF0DD; --amber:#F5B945; --green:#46C46A; --red:#FF5D5D; --violet:#8B7DF6;
+    --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --disp:"Space Grotesk",ui-sans-serif,system-ui,"Segoe UI",sans-serif;
+    --body:"Inter",ui-sans-serif,system-ui,"Segoe UI",sans-serif;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{
+    background:
+      radial-gradient(900px 480px at 82% -8%, rgba(45,212,191,.10), transparent 62%),
+      radial-gradient(700px 420px at 8% 4%, rgba(139,125,246,.07), transparent 60%),
+      var(--bg);
+    color:var(--ink); font-family:var(--body); -webkit-font-smoothing:antialiased; min-height:100vh;
+    font-size:14px; line-height:1.5;
+  }
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+    background-image:linear-gradient(rgba(26,36,53,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(26,36,53,.18) 1px,transparent 1px);
+    background-size:52px 52px;-webkit-mask-image:radial-gradient(circle at 50% 18%,#000 26%,transparent 86%);mask-image:radial-gradient(circle at 50% 18%,#000 26%,transparent 86%);}
+  .app{position:relative;max-width:1520px;margin:0 auto;padding:20px 28px 40px;}
+  .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:2.2px;text-transform:uppercase;color:var(--ink-3);}
+
+  /* ---------- command bar ---------- */
+  .cmdbar{display:flex;align-items:center;gap:20px;padding:14px 20px;border:1px solid var(--line);
+    border-radius:16px;background:linear-gradient(180deg,rgba(20,27,42,.7),rgba(11,15,25,.7));backdrop-filter:blur(6px);}
+  .brand{display:flex;align-items:center;gap:13px;}
+  .glyph{width:42px;height:42px;flex:none;}
+  .wordmark{font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:.3px;line-height:1;}
+  .wordmark .a{color:var(--teal);}
+  .role{font-family:var(--mono);font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:var(--ink-3);margin-top:5px;}
+  .cmd-metrics{margin-left:auto;display:flex;align-items:center;gap:26px;}
+  .metric{display:flex;flex-direction:column;gap:3px;}
+  .metric .m-lab{font-family:var(--mono);font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ink-3);}
+  .metric .m-val{font-family:var(--mono);font-weight:600;font-size:16px;}
+  .sep{width:1px;height:30px;background:var(--line);}
+  .live{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--green);}
+  .beat{width:8px;height:8px;border-radius:50%;background:var(--green);animation:beat 2s infinite;}
+  @keyframes beat{0%{box-shadow:0 0 0 0 rgba(70,196,106,.5)}70%{box-shadow:0 0 0 8px rgba(70,196,106,0)}100%{box-shadow:0 0 0 0 rgba(70,196,106,0)}}
+
+  /* ---------- narration ---------- */
+  .narration{margin:16px 0;padding:16px 22px;border-radius:14px;border:1px solid var(--line);
+    background:var(--panel);display:flex;align-items:center;gap:16px;min-height:64px;transition:border-color .5s,background .5s;}
+  .narration .state-tag{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:1.6px;
+    padding:6px 12px;border-radius:8px;background:rgba(45,212,191,.12);color:var(--teal);text-transform:uppercase;white-space:nowrap;}
+  .narration .sentence{font-family:var(--disp);font-size:17px;font-weight:500;color:var(--ink);line-height:1.45;}
+  .narration .sentence b{color:var(--teal-hi);font-weight:600;}
+
+  /* ---------- main layout ---------- */
+  .layout{display:grid;grid-template-columns:1.62fr 1fr;gap:18px;align-items:start;}
+  .panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:18px 20px;}
+  .panel.glow{box-shadow:inset 0 0 40px rgba(45,212,191,.05);}
+  .panel-head{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+  .panel-head h3{font-family:var(--disp);font-weight:600;font-size:15px;margin:0;letter-spacing:.2px;}
+  .panel-head .hint{margin-left:auto;font-family:var(--mono);font-size:9.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-3);}
+  .desc{color:var(--ink-2);font-size:13.5px;margin:0 0 4px;}
+  .desc b{color:var(--ink);font-weight:600;}
+
+  /* pipeline */
+  .pipe{display:flex;align-items:stretch;gap:0;margin:6px 0 4px;}
+  .pstep{flex:1;position:relative;padding:14px 12px 12px;border:1px solid var(--line);border-right:none;background:var(--panel-2);transition:all .45s;}
+  .pstep:first-child{border-radius:12px 0 0 12px;} .pstep:last-child{border-right:1px solid var(--line);border-radius:0 12px 12px 0;}
+  .pstep .pn{font-family:var(--mono);font-size:10px;color:var(--ink-3);letter-spacing:1px;}
+  .pstep .pt{font-family:var(--disp);font-weight:600;font-size:13.5px;margin-top:6px;}
+  .pstep .ps{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);margin-top:5px;letter-spacing:.3px;min-height:12px;}
+  .pstep.done{background:linear-gradient(180deg,rgba(45,212,191,.10),rgba(45,212,191,.02));border-color:var(--line-2);}
+  .pstep.done .pn{color:var(--teal);} .pstep.done .ps{color:var(--teal);}
+  .pstep.active{background:linear-gradient(180deg,rgba(45,212,191,.20),rgba(45,212,191,.04));border-color:var(--teal);box-shadow:0 0 22px rgba(45,212,191,.18);}
+  .pstep.active .pt{color:var(--teal-hi);} .pstep.active .pn,.pstep.active .ps{color:var(--teal-hi);}
+
+  /* topology + gauge row */
+  .theater-row{display:grid;grid-template-columns:1.7fr 1fr;gap:16px;margin-top:18px;}
+  #net{width:100%;height:280px;display:block;border-radius:12px;background:radial-gradient(circle at 50% 40%,rgba(45,212,191,.04),transparent 70%),var(--panel-2);border:1px solid var(--line);}
+  .gauge-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:14px;}
+  .gauge{--p:100;--c:var(--green);width:130px;height:130px;border-radius:50%;display:grid;place-items:center;
+    background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.05) 0);transition:--p .6s,--c .4s;}
+  .gauge::before{content:"";position:absolute;width:104px;height:104px;border-radius:50%;background:var(--panel-2);}
+  .gauge .g-in{position:relative;text-align:center;}
+  .gauge .g-num{font-family:var(--mono);font-weight:600;font-size:26px;}
+  .gauge .g-lab{font-family:var(--mono);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-3);}
+  .gauge-cap{margin-top:12px;text-align:center;color:var(--ink-2);font-size:12.5px;}
+  .gauge-cap b{color:var(--ink);}
+
+  /* right rail */
+  .rail{display:flex;flex-direction:column;gap:18px;}
+  .rc-head{display:flex;align-items:center;gap:14px;margin-bottom:10px;}
+  .ring{--p:0;--c:var(--red);width:62px;height:62px;flex:none;border-radius:50%;display:grid;place-items:center;
+    background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.05) 0);transition:--p .6s;}
+  .ring::before{content:"";position:absolute;width:48px;height:48px;border-radius:50%;background:var(--panel);}
+  .ring .r-num{position:relative;font-family:var(--mono);font-weight:600;font-size:14px;}
+  .rc-title{font-family:var(--disp);font-size:13px;color:var(--ink-2);}
+  .rc-svc{font-family:var(--disp);font-weight:700;font-size:22px;line-height:1.1;}
+  .spark{width:100%;height:46px;display:block;margin:6px 0;}
+  .econ-row{display:flex;gap:18px;margin:10px 0 8px;}
+  .econ b.big{font-family:var(--mono);font-weight:600;font-size:24px;color:var(--amber);}
+  .econ .small{font-family:var(--mono);font-size:11px;color:var(--ink-3);}
+  .econ .co2 b{color:var(--green);}
+
+  /* governance band */
+  .gov{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:18px;margin-top:18px;}
+  .lad-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--panel-2);font-size:13px;}
+  .lad-row:last-child{border-bottom:none;}
+  .lad-row .ln{min-width:64px;color:var(--ink-2);}
+  .ladder{display:flex;gap:3px;}
+  .seg{width:13px;height:9px;border-radius:2px;background:rgba(255,255,255,.05);border:1px solid var(--line-2);}
+  .seg.on{background:var(--teal);border-color:var(--teal);}.seg.on.lo{background:var(--amber);border-color:var(--amber);}
+  .pol-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--panel-2);font-size:13px;}
+  .pol-row:last-child{border-bottom:none;}
+  .chip{font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:6px;background:rgba(45,212,191,.12);color:var(--teal);}
+  .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.05);overflow:hidden;flex:1;min-width:50px;}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--teal-hi));}
+  .trail .ev{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--panel-2);}
+  .trail .ev:last-child{border-bottom:none;}
+  .trail .when{font-family:var(--mono);font-size:11px;color:var(--ink-3);white-space:nowrap;padding-top:1px;}
+  .trail .what{font-size:13px;color:var(--ink-2);} .trail .what b{color:var(--ink);}
+  .tag{font-family:var(--mono);font-size:9px;padding:1px 6px;border-radius:4px;letter-spacing:.6px;text-transform:uppercase;}
+  .tag.infra{background:rgba(45,212,191,.12);color:var(--teal);} .tag.data{background:rgba(139,125,246,.14);color:var(--violet);}
+
+  footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .badge{font-family:var(--mono);font-size:10px;letter-spacing:.4px;color:var(--ink-3);padding:5px 10px;border:1px solid var(--line);border-radius:7px;}
+  .badge.lead{color:var(--teal);border-color:rgba(45,212,191,.3);}
+
+  @media(max-width:1080px){.layout{grid-template-columns:1fr;}.gov{grid-template-columns:1fr;}.theater-row{grid-template-columns:1fr;}.cmd-metrics{gap:16px;}}
+  @media(prefers-reduced-motion:reduce){.beat{animation:none;}*{transition:none!important;}}
+  @property --p{syntax:'<number>';initial-value:0;inherits:false;}
+</style>
+
+<div class="app">
+  <header class="cmdbar">
+    <div class="brand">
+      <svg class="glyph" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+        <path d="M22 3l15 6v10c0 9.2-6 17.6-15 22-9-4.4-15-12.8-15-22V9l15-6z" stroke="#2DD4BF" stroke-width="1.6" fill="rgba(45,212,191,.07)"/>
+        <path d="M14 22.5l5.5 5.5L31 16" stroke="#6FF0DD" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div class="wordmark">Aegis<span class="a">Ops</span></div>
+        <div class="role">Autonomous Operations Console</div>
+      </div>
+    </div>
+    <div class="cmd-metrics">
+      <div class="metric"><span class="m-lab">Mean time to resolve</span><span class="m-val" id="m-mttr" style="color:var(--teal)">14 s</span></div>
+      <div class="sep"></div>
+      <div class="metric"><span class="m-lab">Human actions today</span><span class="m-val" id="m-human" style="color:var(--green)">0</span></div>
+      <div class="sep"></div>
+      <div class="metric"><span class="m-lab">Autonomy mode</span><span class="m-val" id="m-auto" style="color:var(--teal)">Level 3</span></div>
+      <div class="sep"></div>
+      <div class="live"><span class="beat"></span><span id="clock">LIVE</span></div>
+    </div>
+  </header>
+
+  <div class="narration" id="narration">
+    <span class="state-tag" id="n-tag">Monitoring</span>
+    <span class="sentence" id="n-text">All services are healthy. AegisOps is watching every request and waiting for the first sign of trouble.</span>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: the reasoning theater -->
+    <div class="panel glow">
+      <div class="panel-head">
+        <h3>Autonomous response pipeline</h3>
+        <span class="hint">Detect → Diagnose → Simulate → Verify → Decide → Heal</span>
+      </div>
+      <p class="desc">Every incident moves through the same six-stage pipeline. AegisOps runs all of it on its
+        own — a human only steps in when a brand-new kind of action hasn't earned trust yet.</p>
+      <div class="pipe" id="pipe"></div>
+
+      <div class="theater-row">
+        <div>
+          <div class="eyebrow" style="margin-bottom:8px">Live service topology · discovered from traces</div>
+          <canvas id="net"></canvas>
+        </div>
+        <div class="gauge-wrap">
+          <div class="gauge" id="health-gauge" style="position:relative"><div class="g-in"><div class="g-num" id="health-num">100%</div><div class="g-lab">System health</div></div></div>
+          <div class="gauge-cap" id="health-cap">All three services are responding normally.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: intelligence rail -->
+    <div class="rail">
+      <div class="panel" id="p-rca">
+        <div class="panel-head"><h3>Root cause</h3><span class="hint">Causal engine</span></div>
+        <div class="rc-head">
+          <div class="ring" id="rca-ring" style="position:relative;--p:0"><span class="r-num" id="rca-pct">—</span></div>
+          <div><div class="rc-title">Identified service</div><div class="rc-svc" id="rca-svc">—</div></div>
+        </div>
+        <p class="desc" id="rca-desc">No active incident. When one occurs, AegisOps separates the true cause
+          from services that merely look slow because they depend on it.</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3>Failure forecast</h3><span class="hint">Predictive</span></div>
+        <canvas class="spark" id="spark"></canvas>
+        <p class="desc" id="pred-desc">Memory on <b>payments</b> is trending upward. At the current rate it
+          will breach its 300&nbsp;MB limit in about <b>6 minutes</b> — flagged while still healthy.</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3>Cost &amp; carbon</h3><span class="hint">FinOps · GreenOps</span></div>
+        <div class="econ econ-row">
+          <div><b class="big">$68</b><div class="small">saved / month</div></div>
+          <div class="co2"><b class="big" style="color:var(--green)">12.6&nbsp;kg</b><div class="small">CO₂ avoided / month</div></div>
+        </div>
+        <p class="desc">All three services run far below their allocation (about 0.3% CPU, 17% memory).
+          Right-sizing them cuts spend from <b>$76.50</b> to <b>$8.34</b> a month.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- governance + learning -->
+  <div class="gov">
+    <div class="panel">
+      <div class="panel-head"><h3>Autonomy ladder</h3><span class="hint">L0–L5</span></div>
+      <p class="desc" style="margin-bottom:10px">Each action type earns its own autonomy. Level 3 lets AegisOps
+        act alone — but only on actions with a proven track record.</p>
+      <div id="ladder"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Learned remediation policy</h3><span class="hint">Reinforcement learning</span></div>
+      <p class="desc" style="margin-bottom:10px">From 4,000 simulated failures, AegisOps learned which fix
+        works best for each fault — favouring targeted, low-disruption actions over blunt restarts.</p>
+      <div id="policy"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Remediation audit trail</h3><span class="hint">Proof-carrying</span></div>
+      <p class="desc" style="margin-bottom:8px">Every decision is recorded with the evidence behind it — for
+        both infrastructure and data incidents, in one trail.</p>
+      <div class="trail" id="trail"></div>
+    </div>
+  </div>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+/* ---------- static intelligence panels ---------- */
+function renderStatic(){
+  $('ladder').innerHTML=[['restart',3,'Restart a service'],['scale',2,'Scale out'],['rollback',2,'Roll back a deploy'],['reroute',2,'Reroute traffic']]
+    .map(([a,l,t])=>`<div class="lad-row"><span class="ln">${a}</span>
+      <div class="ladder">${[0,1,2,3,4,5].map(i=>`<span class="seg ${i<=l?'on':''} ${l<3?'lo':''}" title="L${i}"></span>`).join('')}</div>
+      <span class="chip" style="${l<3?'background:rgba(245,185,69,.13);color:var(--amber)':''}">L${l}</span></div>`).join('');
+  $('policy').innerHTML=[['Latency','scale',.87],['Errors','rollback',.92],['Memory leak','restart',.75],['Crash','restart',.68]]
+    .map(([f,a,c])=>`<div class="pol-row"><span style="min-width:88px;color:var(--ink-2)">${f}</span>
+      <span class="chip">${a}</span><div class="bar"><i style="width:${c*100}%"></i></div>
+      <span class="m-val" style="font-size:12px;color:var(--ink-3)">${Math.round(c*100)}%</span></div>`).join('');
+  $('footer').innerHTML=`<span class="badge lead">AegisOps · self-healing control plane</span>`+
+    ['Causal RCA','Digital-twin validation','Policy-governed autonomy','Reinforcement learning','Predictive forecasting',
+     'Unified infra + data healing','OpenTelemetry','Prometheus · Tempo · Loki','Open Policy Agent','100% open-source']
+    .map(b=>`<span class="badge">${b}</span>`).join('');
+}
+
+/* ---------- pipeline ---------- */
+const STAGES=[
+  {n:'01',t:'Detect',  d:'Anomaly spotted'},
+  {n:'02',t:'Diagnose',d:'Root cause found'},
+  {n:'03',t:'Simulate',d:'Fix tested in twin'},
+  {n:'04',t:'Verify',  d:'Policy & blast radius'},
+  {n:'05',t:'Decide',  d:'Autonomy gate'},
+  {n:'06',t:'Heal',    d:'Applied & verified'},
+];
+function renderPipe(activeIdx, doneTo){
+  $('pipe').innerHTML=STAGES.map((s,i)=>{
+    const cls=i===activeIdx?'active':(i<=doneTo?'done':'');
+    const ps=i===activeIdx?'running…':(i<=doneTo?'done':'pending');
+    return `<div class="pstep ${cls}"><div class="pn">${s.n}</div><div class="pt">${s.t}</div><div class="ps">${ps}</div></div>`;
+  }).join('');
+}
+
+/* ---------- scenario ---------- */
+// idx: active stage (-1 none). done: highest completed. health, mttr count up, etc.
+const SCENE=[
+  {dur:4200, tag:'Monitoring', cls:'p-green', idx:-1, done:-1, health:100, paymentsState:'ok', mttr:'14 s', human:'0',
+   text:'All services are healthy. AegisOps is watching every request and waiting for the first sign of trouble.',
+   rca:null},
+  {dur:3400, tag:'Detect', cls:'p-red', idx:0, done:-1, health:71, paymentsState:'bad', mttr:'…', human:'0',
+   text:'Latency on <b>payments</b> just crossed its limit. Requests up the chain are slowing down with it.',
+   rca:{svc:'payments',pct:0,desc:'Correlating the slowdown across services to find where it actually starts.'}},
+  {dur:3800, tag:'Diagnose', cls:'p-amber', idx:1, done:0, health:71, paymentsState:'bad', mttr:'…', human:'0',
+   text:'The causal engine isolated <b>payments</b> as the root cause — its own latency is anomalous, while orders and frontend are only slow because they wait on it.',
+   rca:{svc:'payments',pct:97,desc:'Payments is the origin. Its self-latency (1,208 ms) is abnormal; orders and frontend are downstream victims, not causes. Confidence 97%.'}},
+  {dur:3800, tag:'Simulate', cls:'p-teal', idx:2, done:1, health:71, paymentsState:'bad', mttr:'…', human:'0',
+   text:'Before touching production, AegisOps cloned the affected services and replayed the incident. The candidate fix brought p95 from <b>1,266 ms back to 42 ms</b>.',
+   rca:{svc:'payments',pct:97,desc:'Fix validated safely in a throwaway twin. It recovers the incident without risk to live traffic.'}},
+  {dur:3200, tag:'Verify', cls:'p-teal', idx:3, done:2, health:71, paymentsState:'bad', mttr:'…', human:'0',
+   text:'Two services depend on payments, so the blast radius is small. The action passed every policy rule and carries a signed proof of safety.',
+   rca:{svc:'payments',pct:97,desc:'Blast radius: 2 services. Policy: allowed. A machine-checkable proof of safety has been recorded.'}},
+  {dur:2800, tag:'Decide', cls:'p-teal', idx:4, done:3, health:71, paymentsState:'bad', mttr:'…', human:'0',
+   text:'Restart is a proven action at Level 3 autonomy, so AegisOps approved it automatically — no human needed.',
+   rca:{svc:'payments',pct:97,desc:'Autonomy Level 3 and a known-good action ⇒ approved automatically.'}},
+  {dur:3200, tag:'Heal', cls:'p-amber', idx:5, done:4, health:88, paymentsState:'warn', mttr:'…', human:'0',
+   text:'Restarting <b>payments</b> and verifying recovery with live traffic before standing down.',
+   rca:{svc:'payments',pct:97,desc:'Applying the fix and confirming the service returns to a healthy baseline.'}},
+  {dur:4000, tag:'Resolved', cls:'p-green', idx:-1, done:5, health:100, paymentsState:'ok', mttr:'14 s', human:'0',
+   text:'Incident resolved autonomously in <b>14 seconds</b> — detected, diagnosed, validated, fixed, and documented with zero human actions.',
+   rca:{svc:'payments',pct:100,desc:'Payments is healthy again. A blameless postmortem has been generated from the audit trail.'}},
+];
+let si=0;
+const TAGCOLOR={'p-green':'var(--green)','p-red':'var(--red)','p-amber':'var(--amber)','p-teal':'var(--teal)'};
+function setRing(pct){ const r=$('rca-ring'); r.style.setProperty('--p',pct); r.style.setProperty('--c',pct>=100?'var(--green)':(pct>=90?'var(--teal)':'var(--red)')); $('rca-pct').textContent=pct?pct+'%':'—'; }
+function applyScene(s){
+  $('n-tag').textContent=s.tag; $('n-tag').style.background='rgba(255,255,255,.04)'; $('n-tag').style.color=TAGCOLOR[s.cls];
+  $('n-text').innerHTML=s.text;
+  $('narration').style.borderColor = s.cls==='p-red' ? 'rgba(255,93,93,.45)' : (s.cls==='p-green'?'rgba(70,196,106,.3)':'var(--line)');
+  renderPipe(s.idx, s.done);
+  // health gauge
+  const hg=$('health-gauge'); hg.style.setProperty('--p',s.health);
+  hg.style.setProperty('--c', s.health>=100?'var(--green)':(s.health>=85?'var(--amber)':'var(--red)'));
+  $('health-num').textContent=s.health+'%';
+  $('health-cap').innerHTML = s.health>=100 ? 'All three services are responding normally.' :
+    (s.paymentsState==='warn' ? 'Recovering — payments is restarting.' : '<b>payments</b> is degraded; downstream services affected.');
+  $('m-mttr').textContent=s.mttr; $('m-human').textContent=s.human;
+  // rca panel
+  $('p-rca').style.borderColor = s.rca && s.rca.pct && s.rca.pct<100 ? 'rgba(255,93,93,.35)' : 'var(--line)';
+  if(s.rca){ $('rca-svc').textContent=s.rca.svc; $('rca-svc').style.color = s.rca.pct>=100?'var(--green)':'var(--red)'; setRing(s.rca.pct); $('rca-desc').innerHTML=s.rca.desc; }
+  else { $('rca-svc').textContent='—'; $('rca-svc').style.color='var(--ink)'; setRing(0); $('rca-desc').innerHTML='No active incident. When one occurs, AegisOps separates the true cause from services that merely look slow because they depend on it.'; }
+  NET.state=s.paymentsState;
+  // audit trail grows on resolve
+  renderTrail(s.tag==='Resolved'||s.tag==='Heal');
+}
+function renderTrail(withLatest){
+  const base=[
+    {when:'just now',tag:'data', html:'Quarantined and backfilled <b>clean_orders</b> after a schema change — recovered automatically.'},
+    {when:'4 min ago',tag:'infra',html:'Rolled back <b>orders</b> after an error spike — auto-approved, verified healthy.'},
+    {when:'past hour',tag:'infra',html:'Right-sized three over-provisioned services on a FinOps recommendation.'},
+  ];
+  if(withLatest) base.unshift({when:'now',tag:'infra',html:'Restarted <b>payments</b> after a latency incident — approved automatically, verified healthy.'});
+  $('trail').innerHTML=base.slice(0,4).map(e=>`<div class="ev"><span class="when">${e.when}</span>
+    <div><span class="tag ${e.tag}">${e.tag}</span> <span class="what">${e.html}</span></div></div>`).join('');
+}
+function step(){ const s=SCENE[si]; applyScene(s); si=(si+1)%SCENE.length; setTimeout(step, s.dur); }
+
+/* ---------- canvas topology ---------- */
+const NET={state:'ok'};
+const cv=$('net'), ctx=cv.getContext('2d');
+const NODES=[{id:'frontend',x:.5,y:.18},{id:'orders',x:.5,y:.5},{id:'payments',x:.5,y:.82}];
+const EDGES=[[0,1],[1,2]];
+function resize(){const r=cv.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);}
+function nodeCol(id){ if(id==='payments'){ if(NET.state==='bad')return['rgba(255,93,93,.12)','#FF5D5D']; if(NET.state==='warn')return['rgba(245,185,69,.12)','#F5B945']; } return['rgba(45,212,191,.10)','#2DD4BF']; }
+function draw(t){
+  const w=cv.getBoundingClientRect().width,h=cv.getBoundingClientRect().height; ctx.clearRect(0,0,w,h);
+  const P=NODES.map(n=>({...n,px:n.x*w,py:n.y*h}));
+  EDGES.forEach(([a,b])=>{const A=P[a],B=P[b];const bad=NET.state==='bad'&&(NODES[a].id==='payments'||NODES[b].id==='payments');
+    ctx.strokeStyle=bad?'rgba(255,93,93,.5)':'rgba(45,212,191,.28)';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(A.px,A.py);ctx.lineTo(B.px,B.py);ctx.stroke();
+    const fp=(t/1500+a*.35)%1,fx=A.px+(B.px-A.px)*fp,fy=A.py+(B.py-A.py)*fp;
+    ctx.fillStyle=bad?'#FF5D5D':'#6FF0DD';ctx.beginPath();ctx.arc(fx,fy,2.6,0,7);ctx.fill();});
+  P.forEach(n=>{const[fill,stroke]=nodeCol(n.id);
+    if(n.id==='payments'&&NET.state==='bad'){const pr=6+Math.sin(t/240)*4;ctx.fillStyle='rgba(255,93,93,.12)';ctx.beginPath();ctx.arc(n.px,n.py,26+pr,0,7);ctx.fill();}
+    ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.beginPath();ctx.arc(n.px,n.py,21,0,7);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#EAF0FA';ctx.font='600 12px IBM Plex Mono,monospace';ctx.textAlign='center';ctx.fillText(n.id,n.px,n.py+38);});
+  requestAnimationFrame(draw);
+}
+
+/* ---------- sparkline (memory trending up) ---------- */
+const sp=$('spark'),spx=sp.getContext('2d');
+function spResize(){const r=sp.getBoundingClientRect();sp.width=r.width*devicePixelRatio;sp.height=r.height*devicePixelRatio;spx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);}
+function drawSpark(t){const w=sp.getBoundingClientRect().width,h=sp.getBoundingClientRect().height;spx.clearRect(0,0,w,h);
+  const n=48;spx.beginPath();
+  for(let i=0;i<n;i++){const x=i/(n-1)*w;const base=h*0.78-(i/(n-1))*h*0.5;const wob=Math.sin(i*0.6+t/600)*3;const y=base+wob;i?spx.lineTo(x,y):spx.moveTo(x,y);}
+  spx.strokeStyle='#F5B945';spx.lineWidth=1.8;spx.stroke();
+  // threshold line
+  spx.strokeStyle='rgba(255,93,93,.4)';spx.setLineDash([4,4]);spx.beginPath();spx.moveTo(0,h*0.16);spx.lineTo(w,h*0.16);spx.stroke();spx.setLineDash([]);
+  spx.fillStyle='rgba(255,93,93,.6)';spx.font='9px IBM Plex Mono,monospace';spx.textAlign='right';spx.fillText('300 MB limit',w-2,h*0.16-3);
+  requestAnimationFrame(drawSpark);
+}
+
+renderStatic(); resize(); spResize(); window.addEventListener('resize',()=>{resize();spResize();});
+setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString([], {hour12:false});},1000);
+requestAnimationFrame(draw); requestAnimationFrame(drawSpark); step();
+</script>
